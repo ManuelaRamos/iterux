@@ -40,7 +40,7 @@ exports.handler = async event => {
   }
 
   // Modelo por defeito se a variável de ambiente não estiver definida.
-  const model = process.env[ENV_MODEL] || 'gpt-4o-mini';
+  const model = process.env[ENV_MODEL] || 'gpt-5.4-mini';
 
   let payload;
   try {
