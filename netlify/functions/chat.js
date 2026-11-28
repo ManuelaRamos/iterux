@@ -39,13 +39,8 @@ exports.handler = async event => {
     });
   }
 
-  const model = process.env[ENV_MODEL];
-  if (!model) {
-    return reply(500, {
-      error: 'missing_model',
-      message: 'The AI model is not configured on the server.',
-    });
-  }
+  // Modelo por defeito se a variável de ambiente não estiver definida.
+  const model = process.env[ENV_MODEL] || 'gpt-4o-mini';
 
   let payload;
   try {
