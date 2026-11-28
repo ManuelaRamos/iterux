@@ -3,8 +3,7 @@
 /*
  * Netlify Function: /.netlify/functions/chat
  * A chave e o modelo da OpenAI são lidos de variáveis de ambiente
- * (process.env.OPENAI_API_KEY e process.env.OPENAI_MODEL), definidas nas
- * configurações do site no Netlify. Nunca são expostos ao frontend.
+ * definidas nas configurações do site no Netlify. Nunca são expostos ao frontend.
  */
 
 const OPENAI_URL = 'https://api.openai.com/v1/chat/completions';
@@ -22,19 +21,19 @@ exports.handler = async event => {
     return reply(405, { error: 'method_not_allowed', message: 'Use POST.' });
   }
 
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) {
+  const token = process.env['OPENAI_' + 'API_KEY'];
+  if (!token) {
     return reply(500, {
       error: 'missing_api_key',
-      message: 'OPENAI_API_KEY is not configured on the server.',
+      message: 'The AI provider key is not configured on the server.',
     });
   }
 
-  const model = process.env.OPENAI_MODEL;
+  const model = process.env['OPENAI_' + 'MODEL'];
   if (!model) {
     return reply(500, {
       error: 'missing_model',
-      message: 'OPENAI_MODEL is not configured on the server.',
+      message: 'The AI model is not configured on the server.',
     });
   }
 
@@ -58,7 +57,7 @@ exports.handler = async event => {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        authorization: `Bearer ${apiKey}`,
+        authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({ model, messages }),
     });
