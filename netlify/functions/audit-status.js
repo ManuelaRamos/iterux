@@ -1,6 +1,6 @@
 'use strict';
 
-const { getJob, mutateJob, removeJob, verifyToken } = require('./job-store');
+const { connectBlobs, getJob, mutateJob, removeJob, verifyToken } = require('./job-store');
 
 function reply(statusCode, body) {
   return {
@@ -32,6 +32,7 @@ exports.handler = async event => {
     return reply(400, { error: 'invalid_job' });
   }
 
+  await connectBlobs(event);
   const job = await getJob(id);
   if (!job || !verifyToken(job, token)) {
     return reply(404, { error: 'job_not_found' });

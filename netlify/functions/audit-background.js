@@ -2,6 +2,7 @@
 
 const { runAudit } = require('./audit-core');
 const {
+  connectBlobs,
   deleteInput,
   getInput,
   getJob,
@@ -21,6 +22,7 @@ exports.handler = async event => {
   const token = request.jobToken;
   if (!id || !token) return;
 
+  await connectBlobs(event);
   const initial = await getJob(id);
   if (!initial || !verifyToken(initial, token) ||
       ['running', 'complete', 'failed', 'cancelled'].includes(initial.status)) return;

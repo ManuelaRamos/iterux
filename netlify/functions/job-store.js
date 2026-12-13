@@ -4,13 +4,23 @@ const crypto = require('crypto');
 
 const STORE_NAME = 'iterux-audits';
 const STORE_REGION = 'eu-central-1';
+let blobsModulePromise;
 let storePromise;
+
+async function loadBlobsModule() {
+  if (!blobsModulePromise) blobsModulePromise = import('@netlify/blobs');
+  return blobsModulePromise;
+}
+
+async function connectBlobs(event) {
+  const { connectLambda } = await loadBlobsModule();
+  connectLambda(event);
+}
 
 async function getAuditStore() {
   if (!storePromise) {
-    storePromise = import('@netlify/blobs').then(({ getStore }) =>
-      getStore(STORE_NAME, { region: STORE_REGION })
-    );
+    const { getStore } = await loadBlobsModule();
+    storePromise = getStore(STORE_NAME, { region: STORE_REGION });
   }
   return storePromise;
 }
@@ -89,6 +99,7 @@ async function removeJob(id) {
 }
 
 module.exports = {
+  connectBlobs,
   createJob,
   deleteInput,
   getInput,
