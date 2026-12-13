@@ -1,0 +1,7 @@
+[functions]
+  node_bundler = "esbuild"
+  external_node_modules = ["@sparticuz/chromium", "playwright-core", "axe-core"]
+  included_files = ["node_modules/@sparticuz/chromium/bin/**", "node_modules/axe-core/axe.min.js"]
+
+[functions."audit-background"]
+  background = true
