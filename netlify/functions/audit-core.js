@@ -6,10 +6,7 @@ const os = require('os');
 const path = require('path');
 const { randomUUID } = require('crypto');
 const net = require('net');
-const chromiumPackage = require('@sparticuz/chromium');
 const { chromium: playwrightChromium } = require('playwright-core');
-
-const chromium = chromiumPackage.default || chromiumPackage;
 const ENV_TOKEN = 'GEMINI_KEY';
 const ENV_MODEL = 'GEMINI_MODEL';
 const ENV_FALLBACK_MODEL = 'GEMINI_FALLBACK_MODEL';
@@ -257,6 +254,8 @@ function resolveChromiumBinDirectory() {
 }
 
 async function renderPages(payload, onProgress, shouldCancel) {
+  const chromiumPackage = await import('@sparticuz/chromium');
+  const chromium = chromiumPackage.default || chromiumPackage;
   const manual = new Map((payload.pages || []).map(page => [page.url, page.html]));
   const hostChecks = new Map();
 
