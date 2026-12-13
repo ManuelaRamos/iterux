@@ -1,7 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
-const { createJob, hashToken } = require('./job-store');
+const { connectBlobs, createJob, hashToken } = require('./job-store');
 
 const MAX_INPUT_BYTES = 500 * 1024;
 const MAX_BODY_BYTES = 3 * 1024 * 1024;
@@ -131,8 +131,10 @@ exports.handler = async event => {
   };
 
   try {
+    await connectBlobs(event);
     await createJob(job, validated.value);
-  } catch {
+  } catch (error) {
+    console.error('create_job_failed', error?.name, error?.message);
     return reply(500, {
       error: 'job_storage_error',
       message: 'Could not create the audit job.',
