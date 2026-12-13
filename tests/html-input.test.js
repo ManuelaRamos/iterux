@@ -13,14 +13,25 @@ const html = '<html lang="pt"><h1>Olá</h1><img src="photo.jpg"><script>danger()
 let passed = 0;
 async function test(name, fn) { await fn(); passed++; console.log('OK ' + name); }
 function app(fetch) {
-  const context = { exports: {}, process: { env: { OPENAI_API_KEY: 'test-only' } }, Buffer, URL, AbortController: class { abort() {} }, setTimeout, clearTimeout, fetch };
+  const context = { exports: {}, process: { env: { GEMINI_KEY: 'test-only', GEMINI_MODEL: 'gemini-test' } }, Buffer, URL, AbortController: class { abort() {} }, setTimeout, clearTimeout, fetch };
   vm.runInNewContext(backend, context);
   return async payload => {
     const result = await context.exports.handler({ httpMethod: 'POST', body: JSON.stringify(payload) });
     return { status: result.statusCode, data: JSON.parse(result.body) };
   };
 }
-const ai = () => ({ ok: true, json: async () => ({ choices: [{ message: { content: 'Test report' } }] }) });
+const auditReport = {
+  summary: 'A concise summary.',
+  limitations: ['Source-only review.'],
+  findings: [{
+    id: 'F-001', cat: 'accessibility', level: 'high', title: 'Missing accessible name',
+    desc: 'An icon-only button has no accessible name.', impact: 'The action may be unclear.',
+    criterion: 'WCAG 2.2 - 4.1.2', fix: 'Add an accessible name.',
+    accept: 'The button is announced with a descriptive name.', code: '<button aria-label="Search">',
+    occurrences: [{ id: 'F-001-E1', url, device: 'Not assessed', state: 'source', element: 'button', validation: 'ai', evidence: '<button><svg></svg></button>' }],
+  }],
+};
+const ai = (report = auditReport) => ({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(report) }] } }] }) });
 const page = text => ({ ok: true, headers: { get: () => 'text/html' }, text: async () => text });
 // Small DOM doubles exercise upload events without running untrusted markup.
 function inputHarness() {
@@ -87,16 +98,20 @@ function inputHarness() {
   await test('manual HTML bypasses page fetch and is cleaned before AI', async () => {
     let calls = 0;
     const run = app(async (target, options) => {
-      calls++; assert.equal(target, 'https://api.openai.com/v1/chat/completions');
+      calls++; assert(target.includes('generativelanguage.googleapis.com/v1beta/models/gemini-test:generateContent'));
       const request = JSON.parse(options.body);
-      assert(!request.messages[1].content.includes('danger()'));
-      assert(request.messages[1].content.includes('Olá'));
-      assert.equal(request.messages[0].role, 'system');
+      const prompt = request.contents[0].parts[0].text;
+      assert(!prompt.includes('danger()'));
+      assert(prompt.includes('Olá'));
+      assert(request.systemInstruction.parts[0].text.includes('untrusted evidence'));
+      assert.equal(request.generationConfig.responseMimeType, 'application/json');
+      assert.equal(request.generationConfig.responseJsonSchema.properties.findings.type, 'array');
       return ai();
     });
     const result = await run({ urls: [url], pages: [{ url, html }] });
     assert.equal(result.status, 200); assert.equal(calls, 1);
     assert.equal(result.data.pages[0].source, 'manual');
+    assert.equal(result.data.report.findings[0].id, 'F-001');
   });
   await test('mixed manual and automatic sources stay associated with URLs', async () => {
     const second = url + 'about'; const requested = [];
@@ -147,6 +162,19 @@ function inputHarness() {
   await test('reports content truncation explicitly', async () => {
     const result = await app(async () => ai())({ urls: [url], pages: [{ url, html: '<p>' + 'x'.repeat(45000) + '</p>' }] });
     assert.equal(result.status, 200); assert.equal(result.data.pages[0].truncated, true);
+  });
+  await test('rejects malformed or semantically invalid structured reports', async () => {
+    const malformed = await app(async () => ({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'not json' }] } }] }) }))({ urls: [url], pages: [{ url, html }] });
+    assert.equal(malformed.status, 502); assert.equal(malformed.data.error, 'invalid_provider_response');
+    const invalid = JSON.parse(JSON.stringify(auditReport));
+    invalid.findings[0].occurrences[0].url = 'https://other.example/';
+    const wrongUrl = await app(async () => ai(invalid))({ urls: [url], pages: [{ url, html }] });
+    assert.equal(wrongUrl.status, 502); assert.equal(wrongUrl.data.error, 'invalid_provider_response');
+  });
+  await test('real results use the structured renderer instead of a text pre block', () => {
+    assert(source.includes("if(a.engine==='ai')return realReportMarkup(a)"));
+    assert(source.includes("findings:data.report.findings"));
+    assert(!source.includes('function renderAiResult('));
   });
   console.log(passed + ' tests passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });
