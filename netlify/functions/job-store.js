@@ -46,7 +46,7 @@ function verifyToken(job, token) {
 
 async function getJob(id) {
   const store = await getAuditStore();
-  return store.get(jobKey(id), { type: 'json', consistency: 'strong' });
+  return store.get(jobKey(id), { type: 'json' });
 }
 
 async function createJob(job, input) {
@@ -63,7 +63,7 @@ async function createJob(job, input) {
 
 async function getInput(id) {
   const store = await getAuditStore();
-  return store.get(inputKey(id), { type: 'json', consistency: 'strong' });
+  return store.get(inputKey(id), { type: 'json' });
 }
 
 async function deleteInput(id) {
@@ -76,7 +76,6 @@ async function mutateJob(id, updater) {
   for (let attempt = 0; attempt < 4; attempt++) {
     const current = await store.getWithMetadata(jobKey(id), {
       type: 'json',
-      consistency: 'strong',
     });
     if (!current || !current.data) return null;
     const next = updater(current.data);
