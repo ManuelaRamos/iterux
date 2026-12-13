@@ -1,6 +1,5 @@
 'use strict';
 
-const { runAudit } = require('./audit-core');
 const {
   connectBlobs,
   deleteInput,
@@ -78,6 +77,7 @@ exports.handler = async event => {
       total: input.urls.length,
     });
 
+    const { runAudit } = require('./audit-core');
     const result = await runAudit(input, { onProgress, shouldCancel });
     await mutateJob(id, current => {
       if (current.status === 'cancelled') return null;
