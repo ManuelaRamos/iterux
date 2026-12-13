@@ -1,11 +1,10 @@
 'use strict';
 
 const dns = require('dns').promises;
+const fs = require('fs');
+const path = require('path');
 const net = require('net');
-const chromiumPackage = require('@sparticuz/chromium');
 const { chromium: playwrightChromium } = require('playwright-core');
-
-const chromium = chromiumPackage.default || chromiumPackage;
 const ENV_TOKEN = 'GEMINI_KEY';
 const ENV_MODEL = 'GEMINI_MODEL';
 const ENV_FALLBACK_MODEL = 'GEMINI_FALLBACK_MODEL';
@@ -237,7 +236,24 @@ async function collectKeyboardEvidence(page) {
   return sequence;
 }
 
+function resolveChromiumBinDirectory() {
+  const candidates = [];
+  try {
+    const entry = require.resolve('@sparticuz/chromium');
+    candidates.push(path.resolve(path.dirname(entry), '..', '..', 'bin'));
+  } catch {}
+  candidates.push(
+    path.join(process.cwd(), 'node_modules', '@sparticuz', 'chromium', 'bin'),
+    '/var/task/node_modules/@sparticuz/chromium/bin'
+  );
+  return candidates.find(candidate =>
+    fs.existsSync(path.join(candidate, 'chromium.br'))
+  ) || null;
+}
+
 async function renderPages(payload, onProgress, shouldCancel) {
+  const chromiumPackage = await import('@sparticuz/chromium');
+  const chromium = chromiumPackage.default || chromiumPackage;
   const manual = new Map((payload.pages || []).map(page => [page.url, page.html]));
   const hostChecks = new Map();
 
@@ -263,11 +279,29 @@ async function renderPages(payload, onProgress, shouldCancel) {
       total: payload.urls.length,
     });
 
-    browser = await playwrightChromium.launch({
-      args: chromium.args,
-      executablePath: await chromium.executablePath(),
-      headless: true,
-    });
+    const chromiumBinDirectory = resolveChromiumBinDirectory();
+    if (!chromiumBinDirectory) {
+      throw new AuditError(
+        'browser_launch_failed',
+        'The visual analysis browser files are missing from the deployed function.',
+        503
+      );
+    }
+
+    chromium.setGraphicsMode = false;
+    try {
+      browser = await playwrightChromium.launch({
+        args: chromium.args,
+        executablePath: await chromium.executablePath(chromiumBinDirectory),
+        headless: true,
+      });
+    } catch (error) {
+      throw new AuditError(
+        'browser_launch_failed',
+        `The visual analysis browser could not start: ${error.message}`,
+        503
+      );
+    }
 
     const rendered = [];
     for (let index = 0; index < payload.urls.length; index++) {

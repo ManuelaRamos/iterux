@@ -1,6 +1,5 @@
 'use strict';
 
-const { runAudit } = require('./audit-core');
 const {
   connectBlobs,
   deleteInput,
@@ -18,9 +17,18 @@ exports.handler = async event => {
     return;
   }
 
-  const id = request.jobId;
-  const token = request.jobToken;
-  if (!id || !token) return;
+  const id = event.queryStringParameters?.jobId || request.jobId;
+  const token = event.headers?.['x-audit-token'] ||
+    event.headers?.['X-Audit-Token'] ||
+    request.jobToken;
+  if (!id || !token) {
+    console.error('[audit-background] missing job credentials', {
+      hasJobId: Boolean(id),
+      hasJobToken: Boolean(token),
+      isBase64Encoded: Boolean(event.isBase64Encoded),
+    });
+    return;
+  }
 
   await connectBlobs(event);
   const initial = await getJob(id);
@@ -69,6 +77,7 @@ exports.handler = async event => {
       total: input.urls.length,
     });
 
+    const { runAudit } = require('./audit-core');
     const result = await runAudit(input, { onProgress, shouldCancel });
     await mutateJob(id, current => {
       if (current.status === 'cancelled') return null;
@@ -91,6 +100,13 @@ exports.handler = async event => {
     });
   } catch (error) {
     if (error.code !== 'cancelled') {
+      console.error('[audit-background] audit failed', {
+        jobId: id,
+        code: error.code || 'audit_failed',
+        status: error.status || 500,
+        message: error.message || 'Unknown audit error',
+        stack: error.stack,
+      });
       await mutateJob(id, current => {
         if (current.status === 'cancelled') return null;
         return {
