@@ -8,7 +8,7 @@ O IterUX é uma aplicação web que utiliza inteligência artificial para audita
 ## Pitch e motion
 
 - **Pitch (30 s):** [Ver vídeo](https://www.loom.com/share/e828b94ab14f42589e8be8895b75aee6)
-- **Motion da app:** em produção.
+- **Motion da app:** [Ver motion](https://iterux.netlify.app/iterux_launch_vf).
 
 ## O problema
 
