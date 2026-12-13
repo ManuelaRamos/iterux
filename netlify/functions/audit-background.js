@@ -18,9 +18,18 @@ exports.handler = async event => {
     return;
   }
 
-  const id = request.jobId;
-  const token = request.jobToken;
-  if (!id || !token) return;
+  const id = event.queryStringParameters?.jobId || request.jobId;
+  const token = event.headers?.['x-audit-token'] ||
+    event.headers?.['X-Audit-Token'] ||
+    request.jobToken;
+  if (!id || !token) {
+    console.error('[audit-background] missing job credentials', {
+      hasJobId: Boolean(id),
+      hasJobToken: Boolean(token),
+      isBase64Encoded: Boolean(event.isBase64Encoded),
+    });
+    return;
+  }
 
   await connectBlobs(event);
   const initial = await getJob(id);
