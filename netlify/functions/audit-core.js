@@ -2,9 +2,7 @@
 
 const dns = require('dns').promises;
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
-const { randomUUID } = require('crypto');
 const net = require('net');
 const { chromium: playwrightChromium } = require('playwright-core');
 const ENV_TOKEN = 'GEMINI_KEY';
@@ -269,7 +267,6 @@ async function renderPages(payload, onProgress, shouldCancel) {
   };
 
   let browser;
-  let userDataDir;
   try {
     await onProgress({
       percent: 8,
@@ -292,10 +289,9 @@ async function renderPages(payload, onProgress, shouldCancel) {
     }
 
     chromium.setGraphicsMode = false;
-    userDataDir = path.join(os.tmpdir(), `iterux-pw-${randomUUID()}`);
     try {
       browser = await playwrightChromium.launch({
-        args: [...chromium.args, `--user-data-dir=${userDataDir}`],
+        args: chromium.args,
         executablePath: await chromium.executablePath(chromiumBinDirectory),
         headless: true,
       });
@@ -435,9 +431,6 @@ async function renderPages(payload, onProgress, shouldCancel) {
     return rendered;
   } finally {
     if (browser) await browser.close().catch(() => {});
-    if (userDataDir) {
-      await fs.promises.rm(userDataDir, { recursive: true, force: true }).catch(() => {});
-    }
   }
 }
 
