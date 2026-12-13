@@ -91,6 +91,13 @@ exports.handler = async event => {
     });
   } catch (error) {
     if (error.code !== 'cancelled') {
+      console.error('[audit-background] audit failed', {
+        jobId: id,
+        code: error.code || 'audit_failed',
+        status: error.status || 500,
+        message: error.message || 'Unknown audit error',
+        stack: error.stack,
+      });
       await mutateJob(id, current => {
         if (current.status === 'cancelled') return null;
         return {
