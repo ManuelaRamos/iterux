@@ -270,6 +270,7 @@ async function renderPages(payload, onProgress, shouldCancel) {
   };
 
   let browser;
+  let userDataDir;
   try {
     await onProgress({
       percent: 8,
@@ -292,7 +293,7 @@ async function renderPages(payload, onProgress, shouldCancel) {
     }
 
     chromium.setGraphicsMode = false;
-    const userDataDir = path.join(os.tmpdir(), `iterux-pw-${randomUUID()}`);
+    userDataDir = path.join(os.tmpdir(), `iterux-pw-${randomUUID()}`);
     try {
       browser = await playwrightChromium.launch({
         args: [...chromium.args, `--user-data-dir=${userDataDir}`],
@@ -435,7 +436,7 @@ async function renderPages(payload, onProgress, shouldCancel) {
     return rendered;
   } finally {
     if (browser) await browser.close().catch(() => {});
-    if (typeof userDataDir !== 'undefined') {
+    if (userDataDir) {
       await fs.promises.rm(userDataDir, { recursive: true, force: true }).catch(() => {});
     }
   }
